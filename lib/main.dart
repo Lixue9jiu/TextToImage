@@ -161,8 +161,8 @@ class _DrawingScreenState extends State<DrawingScreen> {
   void cycleTool() {
     showModalBottomSheet(
       context: context,
-      builder: (_) => GridView.count(
-        crossAxisCount: 10,
+      builder: (_) => GridView.extent(
+        maxCrossAxisExtent: 80,
         shrinkWrap: true,
         mainAxisSpacing: 8,
         crossAxisSpacing: 8,
@@ -893,9 +893,20 @@ class _DrawingScreenState extends State<DrawingScreen> {
                           drawPixel(event.localPosition, baseSize);
                         }
                       },
-                      child: CustomPaint(
-                        size: baseSize,
-                        painter: PixelPainter(canvasImage),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.2),
+                              blurRadius: 20,
+                              offset: const Offset(0, 10),
+                            ),
+                          ],
+                        ),
+                        child: CustomPaint(
+                          size: baseSize,
+                          painter: PixelPainter(canvasImage),
+                        ),
                       ),
                     ),
                   ),
