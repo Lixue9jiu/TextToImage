@@ -903,9 +903,11 @@ class _DrawingScreenState extends State<DrawingScreen> {
                             ),
                           ],
                         ),
-                        child: CustomPaint(
-                          size: baseSize,
-                          painter: PixelPainter(canvasImage),
+                        child: ClipRect(
+                          child: CustomPaint(
+                            size: baseSize,
+                            painter: PixelPainter(canvasImage),
+                          ),
                         ),
                       ),
                     ),
