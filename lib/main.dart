@@ -1,9 +1,7 @@
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:image/image.dart' as img;
-import 'package:flutter/gestures.dart';
 import 'dart:ui' as ui;
 import 'package:flutter/services.dart';
 import 'dart:math';
@@ -23,7 +21,7 @@ class MyApp extends StatelessWidget {
     return const MaterialApp(
       debugShowCheckedModeBanner: false,
       home: DrawingScreen(),
-      localizationsDelegates: const [
+      localizationsDelegates: [
         AppLocalizations.delegate,
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
@@ -106,16 +104,9 @@ extension MyColorLocalization on MyColors {
   }
 }
 
-class _DrawingScreenState extends State<DrawingScreen> {
-  img.Image? canvasImage;
-
-  Map<String, String?> availableFonts = {};
-
-  String selectedFontFamily = "Default";
-
-  Tool currentTool = Tool.black;
-  MyColors get currentColor {
-    switch (currentTool) {
+extension ToolColorExtension on Tool {
+  MyColors toMyColor() {
+    switch (this) {
       case Tool.black:
         return MyColors.black;
       case Tool.white:
@@ -138,6 +129,19 @@ class _DrawingScreenState extends State<DrawingScreen> {
         return MyColors.white; // not used
     }
   }
+}
+
+class _DrawingScreenState extends State<DrawingScreen> {
+  img.Image? canvasImage;
+
+  Map<String, String?> availableFonts = {};
+
+  String selectedFontFamily = "Default";
+
+  Tool currentTool = Tool.black;
+  MyColors get currentColor {
+    return currentTool.toMyColor();
+  }
 
   @override
   void initState() {
@@ -155,10 +159,40 @@ class _DrawingScreenState extends State<DrawingScreen> {
   }
 
   void cycleTool() {
-    setState(() {
-      currentTool =
-        Tool.values[(currentTool.index + 1) % Tool.values.length];
-    });
+    showModalBottomSheet(
+      context: context,
+      builder: (_) => GridView.count(
+        crossAxisCount: 10,
+        shrinkWrap: true,
+        mainAxisSpacing: 8,
+        crossAxisSpacing: 8,
+        padding: const EdgeInsets.all(8),
+        childAspectRatio: 1,
+        children: Tool.values.map((tool) {
+          return GestureDetector(
+            onTap: () {
+              setState(() => currentTool = tool);
+              Navigator.pop(context);
+            },
+            child: Center(
+              child: SizedBox(
+                width: 36,
+                height: 36,
+                child: tool == Tool.pan
+                    ? const Icon(Icons.pan_tool, size: 28)
+                    : Container(
+                        decoration: BoxDecoration(
+                          color: tool.toMyColor().toFlutterColor(),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.black),
+                        ),
+                      ),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
   }
 
   void drawPixel(Offset localPosition, Size baseSize) {
@@ -273,7 +307,7 @@ class _DrawingScreenState extends State<DrawingScreen> {
 
   DropdownButtonFormField<MyColors> buildColorDropdown(String label, MyColors defaultColor, Function(MyColors) onChanged) {
     return DropdownButtonFormField<MyColors>(
-      value: defaultColor,
+      initialValue: defaultColor,
       decoration: InputDecoration(
         labelText: label,
         border: OutlineInputBorder(),
@@ -342,7 +376,7 @@ class _DrawingScreenState extends State<DrawingScreen> {
 
                     // ✅ Font dropdown
                     DropdownButtonFormField<String>(
-                      value: selectedFontFamily,
+                      initialValue: selectedFontFamily,
                       decoration: InputDecoration(
                         labelText: loc.fontFamily,
                         border: OutlineInputBorder(),
@@ -353,7 +387,7 @@ class _DrawingScreenState extends State<DrawingScreen> {
                             value: fontName,
                             child: Text(fontName),
                           );
-                        }).toList(),
+                        }),
 
                         DropdownMenuItem(
                           value: "__load_ttf__",
@@ -476,7 +510,7 @@ class _DrawingScreenState extends State<DrawingScreen> {
   ) async {
     if (text.isEmpty) return;
 
-    createEmptyCanvas(256, 512, backgroundColor); // temporary canvas for measuring text
+    createEmptyCanvas(256, 128, backgroundColor); // temporary canvas for measuring text
 
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
@@ -724,10 +758,10 @@ class _DrawingScreenState extends State<DrawingScreen> {
               Navigator.pop(context);
               final StringBuffer buffer = StringBuffer();
               int currentPixel = 0;
-              for (int _y = 0; _y < canvasImage!.height; _y += 2) {
-                for (int _x = 0; _x < canvasImage!.width; _x += 2) {
-                  for (int y = _y; y < _y + 2 && y < canvasImage!.height; y++) {
-                    for (int x = _x; x < _x + 2 && x < canvasImage!.width; x++) {
+              for (int y0 = 0; y0 < canvasImage!.height; y0 += 2) {
+                for (int x0 = 0; x0 < canvasImage!.width; x0 += 2) {
+                  for (int y = y0; y < y0 + 2 && y < canvasImage!.height; y++) {
+                    for (int x = x0; x < x0 + 2 && x < canvasImage!.width; x++) {
                       final pixel = canvasImage!.getPixel(x, y);
                       if (pixel.r != 0 || pixel.g != 0 || pixel.b != 0) {
                         currentPixel |= ((x % 2 == 0) ? 1 : 2) << ((y % 2 == 0) ? 0 : 2);
@@ -790,8 +824,8 @@ class _DrawingScreenState extends State<DrawingScreen> {
     required VoidCallback onPressed,
   }) {
     return SizedBox(
-      width: 56,
-      height: 56,
+      width: 48,
+      height: 48,
       child: FloatingActionButton(
         onPressed: onPressed,
         child: icon ??
@@ -844,30 +878,26 @@ class _DrawingScreenState extends State<DrawingScreen> {
                   minScale: 0.5,
                   maxScale: 10.0,
                   panEnabled: currentTool == Tool.pan,
-                  scaleEnabled: true,
+                  scaleEnabled: currentTool == Tool.pan,
                   boundaryMargin: const EdgeInsets.symmetric(horizontal: 96),
                   child: Center(
-                    child: currentTool == Tool.pan
-                      ? CustomPaint(
-                          size: baseSize,
-                          painter: PixelPainter(canvasImage),
-                        )
-                      : Listener(
-                          onPointerDown: (event) {
-                            if (event.buttons == 1) {
-                              drawPixel(event.localPosition, baseSize);
-                            }
-                          },
-                          onPointerMove: (event) {
-                            if (event.buttons == 1) {
-                              drawPixel(event.localPosition, baseSize);
-                            }
-                          },
-                          child: CustomPaint(
-                            size: baseSize,
-                            painter: PixelPainter(canvasImage),
-                          ),
-                        ),
+                    child: Listener(
+                      behavior: HitTestBehavior.opaque,
+                      onPointerDown: (event) {
+                        if (currentTool != Tool.pan) {
+                          drawPixel(event.localPosition, baseSize);
+                        }
+                      },
+                      onPointerMove: (event) {
+                        if (currentTool != Tool.pan) {
+                          drawPixel(event.localPosition, baseSize);
+                        }
+                      },
+                      child: CustomPaint(
+                        size: baseSize,
+                        painter: PixelPainter(canvasImage),
+                      ),
+                    ),
                   ),
                 );
               },
